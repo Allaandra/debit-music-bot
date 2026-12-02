@@ -4,9 +4,43 @@ import path from 'path';
 import fs from 'fs';
 import { syncUserSoundsThrottled } from './files';
 import { TrackResolver } from '../../services/TrackResolver';
+import { TrackSearchService, isAbortError, type SearchPlatform } from '../../services/TrackSearchService';
 
 export default function tracksRoutes() {
     const router = Router();
+
+    router.get('/search', async (req, res) => {
+        const userId = (req as any).user?.id;
+        if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+        const q = String(req.query.q || '').trim();
+        const rawPlatform = String(req.query.platform || 'auto').toLowerCase();
+        const platform: SearchPlatform =
+            rawPlatform === 'soundcloud' || rawPlatform === 'youtube' ? rawPlatform : 'auto';
+        const parsedLimit = Number(req.query.limit);
+        const limit = Number.isFinite(parsedLimit) ? Math.min(8, Math.max(1, Math.round(parsedLimit))) : 6;
+
+        if (q.length < 2) {
+            return res.json({ results: [], platform, cached: false });
+        }
+
+        const controller = new AbortController();
+        req.on('close', () => {
+            if (!res.writableEnded) controller.abort();
+        });
+
+        try {
+            const payload = await TrackSearchService.searchTracks(q, platform, limit, controller.signal);
+            if (!res.writableEnded) {
+                res.json(payload);
+            }
+        } catch (e: any) {
+            if (isAbortError(e) || controller.signal.aborted || res.writableEnded) {
+                return;
+            }
+            res.status(500).json({ error: e.message || 'Search failed' });
+        }
+    });
 
     router.get('/', async (req, res) => {
         const userId = (req as any).user?.id;
@@ -42,7 +76,7 @@ export default function tracksRoutes() {
     });
 
     router.post('/', async (req, res) => {
-        const { query, type } = req.body;
+        const { query, type, title, artist, duration, thumbnail, playlistId } = req.body;
         const userId = (req as any).user?.id;
         if (!userId) return res.status(401).json({ error: 'Unauthorized' });
 
@@ -63,6 +97,46 @@ export default function tracksRoutes() {
                         const tracks = await spotify.getTracks(query);
                         return res.json({ status: 'playlist_detected', title: data.name || data.title || 'Spotify Playlist', total_tracks: tracks.length });
                     }
+                }
+
+                // Direct insertion path for pre-resolved candidates from interactive search
+                const cleanQuery = typeof query === 'string' ? query.trim() : '';
+                if (/^https?:\/\//i.test(cleanQuery) && typeof title === 'string' && title.trim().length > 0) {
+                    const parsedDuration = typeof duration === 'number' && Number.isFinite(duration) ? Math.max(0, Math.round(duration)) : 0;
+                    const result = await prisma.track.create({
+                        data: {
+                            title: title.trim(),
+                            artist: typeof artist === 'string' && artist.trim() ? artist.trim() : 'Unknown',
+                            type: 'url',
+                            query: cleanQuery,
+                            duration: parsedDuration,
+                            thumbnail: typeof thumbnail === 'string' && thumbnail.trim() ? thumbnail.trim() : null,
+                            ownerId: userId
+                        }
+                    });
+
+                    const parsedPlaylistId = Number(playlistId);
+                    if (Number.isInteger(parsedPlaylistId) && parsedPlaylistId > 0) {
+                        const ownedPlaylist = await prisma.playlist.findFirst({
+                            where: { id: parsedPlaylistId, ownerId: userId }
+                        });
+                        if (ownedPlaylist) {
+                            const maxTrack = await prisma.playlistTrack.findFirst({
+                                where: { playlistId: parsedPlaylistId },
+                                orderBy: { position: 'desc' }
+                            });
+                            await prisma.playlistTrack.create({
+                                data: {
+                                    playlistId: parsedPlaylistId,
+                                    trackId: result.id,
+                                    position: (maxTrack?.position || 0) + 1
+                                }
+                            });
+                        }
+                    }
+
+                    TrackResolver.prefetchTrack('url', cleanQuery);
+                    return res.json({ status: 'success', id: result.id, track: result });
                 }
             }
 

@@ -46,10 +46,10 @@ export interface SpotlightStep {
 }
 
 export const CHAT_COMMANDS = [
-  { cmd: '!join', desc: 'Summon De-Bit to your current Discord voice channel' },
-  { cmd: '!leave', desc: 'Disconnect the bot and stop active playback' },
-  { cmd: '!np', desc: 'Show the currently playing track and progress bar' },
-  { cmd: '!panel', desc: 'Send a quick access link to this web dashboard' }
+  { cmd: '/join • !join', desc: 'Summon De-Bit to your current Discord voice channel' },
+  { cmd: '/leave • !leave', desc: 'Disconnect the bot (auto-leaves empty channels after 5 min)' },
+  { cmd: '/np • !np', desc: 'Show the currently playing track and progress bar' },
+  { cmd: '/panel • !panel', desc: 'Send a quick access link to this web dashboard' }
 ];
 
 export const INTRO_STEPS_META = [
@@ -64,13 +64,13 @@ export const SPOTLIGHT_STEPS: SpotlightStep[] = [
     selector: '.search-bar-container',
     trimRight: 25,
     badge: 'Step 3 of 13 • Search & Upload',
-    title: 'Search, Links & Upload',
-    text: 'Add tracks to your active view from external links, search queries, or local files:',
+    title: 'Interactive Search, Links & Upload',
+    text: 'Find music or add tracks directly into your library or active playlist:',
     bullets: [
       {
-        icon: 'link',
-        label: 'Links & Search',
-        detail: 'Paste YouTube, SoundCloud, or Spotify track URLs — or type a track name.'
+        icon: 'search',
+        label: 'Interactive Search & Links',
+        detail: 'Type a song name to pick from the Auto / SoundCloud / YouTube dropdown, or paste a direct track URL.'
       },
       {
         icon: 'disc',

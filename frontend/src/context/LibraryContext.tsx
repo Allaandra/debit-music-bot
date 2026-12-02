@@ -1,7 +1,7 @@
 /* oxlint-disable react/only-export-components */
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Track, Playlist, SortMethod } from '../types';
+import type { Track, Playlist, SortMethod, SearchCandidate } from '../types';
 import { api } from '../services/api';
 import { useUI } from './UIContext';
 import { usePlayback } from './PlaybackContext';
@@ -30,6 +30,7 @@ export interface LibraryContextValue {
   fetchTracks: (playlistId?: number | null) => Promise<void>;
   fetchPlaylists: () => Promise<void>;
   handleAddTrack: (e: React.FormEvent) => Promise<void>;
+  handleAddSearchCandidate: (candidate: SearchCandidate) => Promise<void>;
   handleImportPlaylist: (createPlaylist: boolean) => Promise<void>;
   deleteTrackCompletely: (track: Track) => Promise<void>;
   deleteTrackFromPlaylist: (track: Track) => Promise<void>;
@@ -181,6 +182,21 @@ export const LibraryProvider: React.FC<{ children: React.ReactNode }> = ({ child
       console.error('Failed to add track', e);
     }
   };
+
+  const handleAddSearchCandidate = useCallback(
+    async (candidate: SearchCandidate) => {
+      await api.addTrack(candidate.url, 'url', {
+        title: candidate.title,
+        artist: candidate.artist,
+        duration: candidate.duration,
+        thumbnail: candidate.thumbnail,
+        playlistId: activePlaylistId
+      });
+      setNewTrackInput('');
+      await fetchTracks();
+    },
+    [activePlaylistId, fetchTracks]
+  );
 
   const handleImportPlaylist = async (createPlaylist: boolean) => {
     if (!ui.importPlaylistModal) return;
@@ -360,6 +376,7 @@ export const LibraryProvider: React.FC<{ children: React.ReactNode }> = ({ child
         fetchTracks,
         fetchPlaylists,
         handleAddTrack,
+        handleAddSearchCandidate,
         handleImportPlaylist,
         deleteTrackCompletely,
         deleteTrackFromPlaylist,

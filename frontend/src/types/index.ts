@@ -3,6 +3,17 @@ export type RightPanelMode = 'queue' | 'info' | 'sfx';
 export type SortMethod = 'default' | 'name' | 'duration' | 'author';
 export type MenuView = 'main' | 'playlists';
 export type RepeatMode = 'off' | 'track' | 'all';
+export type SearchPlatform = 'auto' | 'soundcloud' | 'youtube';
+
+export interface SearchCandidate {
+  id: string;
+  title: string;
+  artist: string;
+  duration: number;
+  thumbnail: string | null;
+  url: string;
+  platform: 'SoundCloud' | 'YouTube';
+}
 
 export interface User {
   id: string;

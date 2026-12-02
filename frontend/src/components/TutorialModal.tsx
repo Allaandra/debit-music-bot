@@ -301,7 +301,7 @@ const TutorialDialog: React.FC = () => {
                 <div>
                   <h3 className="tutorial-fixed-title">Discord Chat Commands</h3>
                   <p className="tutorial-fixed-subtitle">
-                    Type these commands in your Discord server chat to manage the voice connection:
+                    Use either <code>/slash</code> or <code>!prefix</code> commands in Discord (run <code>/help</code> for the full list):
                   </p>
                 </div>
               </div>

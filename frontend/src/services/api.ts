@@ -1,9 +1,17 @@
 import axios from 'axios';
+import type { SearchCandidate, SearchPlatform } from '../types';
 
 export const BACKEND_ORIGIN = window.location.origin;
 
 export const BASE_URL = `${BACKEND_ORIGIN}/api`;
 export const SOCKET_URL = BACKEND_ORIGIN;
+
+export function isRequestCanceled(error: unknown): boolean {
+    if (axios.isCancel(error)) return true;
+    if (!error || typeof error !== 'object') return false;
+    const e = error as { name?: string; code?: string };
+    return e.name === 'AbortError' || e.name === 'CanceledError' || e.code === 'ERR_CANCELED';
+}
 
 export function resolveMediaUrl(url?: string | null): string {
     if (!url) return '';
@@ -89,8 +97,31 @@ export const api = {
         }
     },
 
-    async addTrack(query: string, type: 'url' | 'local' = 'url') {
-        const res = await apiClient.post('/tracks', { query, type });
+    async searchTracks(
+        query: string,
+        platform: SearchPlatform = 'auto',
+        limit: number = 6,
+        signal?: AbortSignal
+    ): Promise<{ results: SearchCandidate[]; platform: SearchPlatform; cached: boolean }> {
+        const res = await apiClient.get('/tracks/search', {
+            params: { q: query, platform, limit },
+            signal
+        });
+        return res.data;
+    },
+
+    async addTrack(
+        query: string,
+        type: 'url' | 'local' = 'url',
+        meta?: {
+            title?: string;
+            artist?: string;
+            duration?: number;
+            thumbnail?: string | null;
+            playlistId?: number | null;
+        }
+    ) {
+        const res = await apiClient.post('/tracks', { query, type, ...meta });
         return res.data;
     },
 

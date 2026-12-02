@@ -1,10 +1,29 @@
-import React from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { usePlayer } from '../context/PlayerContext';
-import { api } from '../services/api';
+import { api, getApiErrorMessage, isRequestCanceled } from '../services/api';
+import type { SearchCandidate, SearchPlatform } from '../types';
+import { SearchResultsPopover } from './SearchResultsPopover';
 import { Trash2, MoreVertical, Music, Home, Plus, Upload, Settings, LogOut, Palette, ChevronLeft, ChevronRight, Edit2 } from 'lucide-react';
 
+function isDirectUrl(value: string): boolean {
+  const trimmed = value.trim();
+  return /^https?:\/\//i.test(trimmed) || /^spotify:/i.test(trimmed);
+}
+
 export const LeftSidebar = () => {
-  const [activePlaylistMenuId, setActivePlaylistMenuId] = React.useState<number | null>(null);
+  const [activePlaylistMenuId, setActivePlaylistMenuId] = useState<number | null>(null);
+  const [searchPlatform, setSearchPlatform] = useState<SearchPlatform>('auto');
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [searchResults, setSearchResults] = useState<SearchCandidate[]>([]);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [highlightedIdx, setHighlightedIdx] = useState(-1);
+  const [addingUrl, setAddingUrl] = useState<string | null>(null);
+
+  const searchContainerRef = useRef<HTMLFormElement | null>(null);
+  const searchAbortRef = useRef<AbortController | null>(null);
+  const searchPlatformRef = useRef<SearchPlatform>('auto');
+
   const {
     newTrackInput,
     setNewTrackInput,
@@ -18,13 +37,14 @@ export const LeftSidebar = () => {
     setLeftCollapsed,
     fetchTracks,
     handleAddTrack,
+    handleAddSearchCandidate,
     handleFileUpload,
     toggleTheme,
     openSettings,
     user
   } = usePlayer();
 
-  React.useEffect(() => {
+  useEffect(() => {
     const handleClickOutside = () => {
       setActivePlaylistMenuId(null);
     };
@@ -36,18 +56,142 @@ export const LeftSidebar = () => {
     };
   }, [activePlaylistMenuId]);
 
+  const executeSearch = useCallback(async (queryText: string, platform: SearchPlatform) => {
+    const trimmed = queryText.trim();
+    if (trimmed.length < 2 || isDirectUrl(trimmed)) return;
+
+    searchAbortRef.current?.abort();
+    const controller = new AbortController();
+    searchAbortRef.current = controller;
+
+    setIsSearchOpen(true);
+    setSearchLoading(true);
+    setSearchError(null);
+    setHighlightedIdx(-1);
+
+    try {
+      const data = await api.searchTracks(trimmed, platform, 6, controller.signal);
+      if (controller.signal.aborted) return;
+      const items = Array.isArray(data?.results) ? data.results : [];
+      setSearchResults(items);
+      setHighlightedIdx(items.length > 0 ? 0 : -1);
+    } catch (err) {
+      if (isRequestCanceled(err) || controller.signal.aborted) return;
+      setSearchResults([]);
+      setSearchError(getApiErrorMessage(err, 'Search failed'));
+    } finally {
+      if (!controller.signal.aborted) {
+        setSearchLoading(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const trimmed = newTrackInput.trim();
+    if (leftCollapsed || trimmed.length < 2 || isDirectUrl(trimmed)) {
+      searchAbortRef.current?.abort();
+      setIsSearchOpen(false);
+      setSearchResults([]);
+      setSearchError(null);
+      setSearchLoading(false);
+      setHighlightedIdx(-1);
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      executeSearch(trimmed, searchPlatformRef.current);
+    }, 650);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [newTrackInput, leftCollapsed, executeSearch]);
+
+  useEffect(() => {
+    return () => {
+      searchAbortRef.current?.abort();
+    };
+  }, []);
+
+  const handlePlatformChange = (nextPlatform: SearchPlatform) => {
+    setSearchPlatform(nextPlatform);
+    searchPlatformRef.current = nextPlatform;
+    const trimmed = newTrackInput.trim();
+    if (trimmed.length >= 2 && !isDirectUrl(trimmed)) {
+      executeSearch(trimmed, nextPlatform);
+    }
+  };
+
+  const handleSelectCandidate = async (candidate: SearchCandidate) => {
+    if (addingUrl) return;
+    setAddingUrl(candidate.url);
+    setSearchError(null);
+    try {
+      await handleAddSearchCandidate(candidate);
+      searchAbortRef.current?.abort();
+      setIsSearchOpen(false);
+      setSearchResults([]);
+      setHighlightedIdx(-1);
+    } catch (err) {
+      setSearchError(getApiErrorMessage(err, 'Failed to add track'));
+    } finally {
+      setAddingUrl(null);
+    }
+  };
+
+  const handleSearchFormSubmit = (e: React.FormEvent) => {
+    if (isDirectUrl(newTrackInput)) {
+      handleAddTrack(e);
+      return;
+    }
+    e.preventDefault();
+    const trimmed = newTrackInput.trim();
+    if (trimmed.length < 2) return;
+
+    if (isSearchOpen && !searchLoading && highlightedIdx >= 0 && searchResults[highlightedIdx]) {
+      handleSelectCandidate(searchResults[highlightedIdx]);
+      return;
+    }
+    executeSearch(trimmed, searchPlatformRef.current);
+  };
+
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Escape') {
+      searchAbortRef.current?.abort();
+      setIsSearchOpen(false);
+      return;
+    }
+    if (!isSearchOpen || searchResults.length === 0) return;
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setHighlightedIdx((prev) => (prev + 1) % searchResults.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setHighlightedIdx((prev) => (prev <= 0 ? searchResults.length - 1 : prev - 1));
+    }
+  };
+
   return (
     <>
       <aside className={`left-sidebar ${leftCollapsed ? 'collapsed' : ''}`}>
           <div className="sidebar-inner">
-            <form onSubmit={handleAddTrack} className="search-bar-container">
+            <form ref={searchContainerRef} onSubmit={handleSearchFormSubmit} className="search-bar-container">
               <button type="button" className="icon-btn toggle-btn" onClick={() => setLeftCollapsed(!leftCollapsed)}>
                 {leftCollapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
               </button>
               <input id="search-input" name="searchInput" type="text" className="search-input" 
                 placeholder="url / name" 
+                autoComplete="off"
                 value={newTrackInput}
                 onChange={(e) => setNewTrackInput(e.target.value)}
+                onKeyDown={handleSearchKeyDown}
+                onFocus={() => {
+                  const trimmed = newTrackInput.trim();
+                  if (!leftCollapsed && trimmed.length >= 2 && !isDirectUrl(trimmed) && (searchResults.length > 0 || searchError)) {
+                    setIsSearchOpen(true);
+                  }
+                }}
               />
               <button type="submit" className="icon-btn"><Plus size={16} /></button>
               <label className="icon-btn" style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -55,6 +199,23 @@ export const LeftSidebar = () => {
                 <input id="fileUpload" name="fileUpload" type="file" accept=".mp3,.wav,.ogg" style={{ display: 'none' }} onChange={handleFileUpload} />
               </label>
             </form>
+            <SearchResultsPopover
+              anchorRef={searchContainerRef}
+              isOpen={isSearchOpen && !leftCollapsed}
+              platform={searchPlatform}
+              onPlatformChange={handlePlatformChange}
+              results={searchResults}
+              loading={searchLoading}
+              error={searchError}
+              highlightedIndex={highlightedIdx}
+              addingUrl={addingUrl}
+              onHighlight={setHighlightedIdx}
+              onSelect={handleSelectCandidate}
+              onClose={() => {
+                searchAbortRef.current?.abort();
+                setIsSearchOpen(false);
+              }}
+            />
             
             <div className="nav-section">
               <div 

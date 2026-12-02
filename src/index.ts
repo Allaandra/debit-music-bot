@@ -1,9 +1,13 @@
 import 'dotenv/config';
 import { startApi } from './api/server';
-import { Client, GatewayIntentBits, Collection } from 'discord.js';
+import { Client, GatewayIntentBits, Collection, MessageFlags } from 'discord.js';
 import fs from 'fs';
 import path from 'path';
 import { Command } from './types';
+import { prisma } from './database';
+import { PlayerManager } from './services/PlayerService';
+import { registerSlashCommandsAllGuilds, registerSlashCommandsForGuild } from './services/SlashCommandRegistrar';
+import { VoiceIdleManager } from './services/VoiceIdleManager';
 
 process.on('unhandledRejection', (reason, promise) => {
     console.error('Unhandled Rejection at:', promise, 'reason:', reason);
@@ -54,14 +58,18 @@ client.once('clientReady', async () => {
                     });
                 }
             }
+            VoiceIdleManager.checkGuildVoiceChannel(client, guildId);
         }
     } catch (e) {
         console.error('Ошибка начальной синхронизации голосовых сессий:', e);
     }
+
+    await registerSlashCommandsAllGuilds(client);
 });
 
-import { prisma } from './database';
-import { PlayerManager } from './services/PlayerService';
+client.on('guildCreate', (guild) => {
+    registerSlashCommandsForGuild(client, guild.id);
+});
 
 client.on('voiceStateUpdate', async (oldState, newState) => {
     const userId = newState.id;
@@ -95,8 +103,29 @@ client.on('voiceStateUpdate', async (oldState, newState) => {
                 guildPlayer.onBotDisconnected();
             }
         }
+
+        VoiceIdleManager.checkGuildVoiceChannel(client, guildId);
     } catch (e) {
         console.error('Ошибка при обновлении голосовой сессии:', e);
+    }
+});
+
+client.on('interactionCreate', async (interaction) => {
+    if (!interaction.isChatInputCommand()) return;
+
+    const command = client.commands.find((cmd) => cmd.slashName === interaction.commandName);
+    if (!command) return;
+
+    try {
+        await command.executeSlash(interaction);
+    } catch (error) {
+        console.error(`Ошибка при выполнении слэш-команды /${interaction.commandName}:`, error);
+        const msg = 'Произошла критическая ошибка при выполнении команды';
+        if (interaction.replied || interaction.deferred) {
+            await interaction.followUp({ content: msg, flags: MessageFlags.Ephemeral }).catch(() => {});
+        } else {
+            await interaction.reply({ content: msg, flags: MessageFlags.Ephemeral }).catch(() => {});
+        }
     }
 });
 
@@ -129,7 +158,8 @@ async function gracefulShutdown(signal: string) {
     console.log(`\n[Shutdown] Получен сигнал ${signal}. Завершение работы бота...`);
 
     try {
-        console.log('[Shutdown] Остановка активных плееров и FFmpeg процессов...');
+        console.log('[Shutdown] Остановка таймеров простоя и активных плееров...');
+        VoiceIdleManager.clearAll();
         PlayerManager.stopAll();
 
         if (apiServer?.close) {
