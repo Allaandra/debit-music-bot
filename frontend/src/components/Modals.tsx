@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { usePlayer } from '../context/PlayerContext';
+import { SettingsModal } from './SettingsModal';
+import { TutorialModal } from './TutorialModal';
 
 export const Modals: React.FC = () => {
   const {
@@ -22,7 +24,10 @@ export const Modals: React.FC = () => {
     handleImportPlaylist,
     deleteTrackCompletely,
     deleteTrackFromPlaylist,
-    handleCreatePlaylist
+    handleCreatePlaylist,
+    setIsSettingsOpen,
+    isTutorialOpen,
+    exitTutorial
   } = usePlayer();
 
   // In-modal safety confirmation steps (replaces native window.confirm)
@@ -39,6 +44,10 @@ export const Modals: React.FC = () => {
           setImportPlaylistModal(null);
           setEditPlaylistModal(null);
           setDeletePlaylistModal(null);
+          setIsSettingsOpen(false);
+          if (isTutorialOpen) {
+            exitTutorial(true);
+          }
           setConfirmDeleteTrackCompletely(false);
           setConfirmDeletePlaylistWithTracks(false);
         }
@@ -46,10 +55,12 @@ export const Modals: React.FC = () => {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [importing, setIsModalOpen, setDeleteTrackModal, setImportPlaylistModal, setEditPlaylistModal, setDeletePlaylistModal]);
+  }, [importing, setIsModalOpen, setDeleteTrackModal, setImportPlaylistModal, setEditPlaylistModal, setDeletePlaylistModal, setIsSettingsOpen, isTutorialOpen, exitTutorial]);
 
   return (
     <>
+      <SettingsModal />
+      <TutorialModal />
       {/* 1. NEW PLAYLIST MODAL */}
       {isModalOpen && createPortal(
         <div className="modal-overlay" onClick={() => setIsModalOpen(false)}>

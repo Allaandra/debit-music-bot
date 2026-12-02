@@ -20,6 +20,7 @@ export const LeftSidebar = () => {
     handleAddTrack,
     handleFileUpload,
     toggleTheme,
+    openSettings,
     user
   } = usePlayer();
 
@@ -127,7 +128,8 @@ export const LeftSidebar = () => {
               <Palette size={20} className="text-icon palette-btn" onClick={toggleTheme} />
               <span
                 className="text-icon"
-                title="Настройки"
+                title="Settings"
+                onClick={() => openSettings()}
                 style={{ cursor: 'pointer', display: 'inline-flex' }}
               >
                 <Settings size={20} />

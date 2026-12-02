@@ -56,7 +56,17 @@ export const RightSfxPanel: React.FC = () => {
   const handleSetViewMode = (mode: 'single' | 'double') => {
     setViewMode(mode);
     localStorage.setItem('sfx_view_mode', mode);
+    window.dispatchEvent(new CustomEvent('sfx-view-mode-change', { detail: mode }));
   };
+
+  useEffect(() => {
+    const syncViewMode = () => {
+      const saved = (localStorage.getItem('sfx_view_mode') as 'single' | 'double') || 'single';
+      setViewMode(saved);
+    };
+    window.addEventListener('sfx-view-mode-change', syncViewMode);
+    return () => window.removeEventListener('sfx-view-mode-change', syncViewMode);
+  }, []);
 
   // Modals state
   const [deleteCategoryModal, setDeleteCategoryModal] = useState<{ id: number; name: string } | null>(null);

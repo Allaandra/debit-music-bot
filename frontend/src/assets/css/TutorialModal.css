@@ -1,0 +1,429 @@
+/* ==========================================================================
+   SEPARATE TUTORIAL MODAL & UNIFIED MOVING SPOTLIGHT CARD
+   ========================================================================== */
+
+.tutorial-backdrop-blocker {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: auto;
+  transition: background-color 0.35s ease;
+}
+.tutorial-backdrop-blocker.intro-mode { background: rgba(0, 0, 0, 0.52); }
+.tutorial-backdrop-blocker.spotlight-mode { background: transparent; }
+
+.tutorial-spotlight-box {
+  position: fixed;
+  border-radius: 12px;
+  border: 2px dashed var(--accent, #86e59c);
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.65), 0 0 22px var(--shadow-glow, rgba(134, 229, 156, 0.5));
+  pointer-events: none;
+  z-index: 9999;
+  transition: all 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.modal-content.tutorial-unified-card {
+  position: fixed;
+  width: auto;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 32px);
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-sizing: border-box;
+  z-index: 10000;
+  overflow: hidden;
+  transition:
+    top 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    left 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    padding 0.3s ease,
+    border-color 0.3s ease;
+}
+.modal-content.tutorial-unified-card.is-compact {
+  padding: 16px 18px;
+  border-color: var(--accent, #86e59c);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6);
+}
+
+.tutorial-modal-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.tutorial-step-badge {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--accent, #86e59c);
+  background: rgba(134, 229, 156, 0.14);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+.tutorial-exit-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color, rgba(255, 255, 255, 0.14));
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-muted, #adc4b0);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.tutorial-exit-pill:hover {
+  background: rgba(255, 80, 80, 0.18);
+  border-color: rgba(255, 90, 90, 0.4);
+  color: #ff8080;
+}
+
+.tutorial-fixed-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 4px 0;
+}
+
+.tutorial-welcome-hero {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+.tutorial-welcome-emblem {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background: rgba(134, 229, 156, 0.14);
+  border: 1px solid rgba(134, 229, 156, 0.35);
+  color: var(--accent, #86e59c);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.tutorial-fixed-title {
+  margin: 0 0 5px 0;
+  font-family: var(--font-display, 'Podkova', serif);
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--text-main, #ffffff);
+}
+.tutorial-fixed-subtitle {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-muted, #adc4b0);
+}
+
+.tutorial-feature-pills {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.tutorial-feature-pill {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 11px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid var(--border-color, rgba(255, 255, 255, 0.09));
+}
+.tutorial-pill-icon { color: var(--accent, #86e59c); }
+.tutorial-feature-pill strong {
+  display: block;
+  font-size: 12.5px;
+  color: var(--text-main, #ffffff);
+  margin-bottom: 2px;
+}
+.tutorial-feature-pill small {
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--text-muted, #adc4b0);
+}
+
+/* Chat Commands 2x2 Grid */
+.tutorial-cmd-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 9px;
+}
+.tutorial-cmd-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid var(--border-color, rgba(255, 255, 255, 0.1));
+}
+.tutorial-cmd-code {
+  align-self: flex-start;
+  font-family: monospace;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent, #86e59c);
+  background: rgba(134, 229, 156, 0.14);
+  padding: 2px 7px;
+  border-radius: 5px;
+}
+.tutorial-cmd-card span {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--text-muted, #adc4b0);
+}
+
+/* Spotlight Content & Bullets */
+.tutorial-spotlight-content {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.tutorial-floating-title {
+  margin: 0;
+  font-family: var(--font-display, 'Podkova', serif);
+  font-size: 16.5px;
+  font-weight: 700;
+  color: var(--text-main, #ffffff);
+}
+.tutorial-floating-text {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.42;
+  color: var(--text-muted, #adc4b0);
+}
+
+.tutorial-bullet-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 2px;
+}
+.tutorial-bullet-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
+}
+.tutorial-bullet-icon {
+  color: var(--accent, #86e59c);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+.tutorial-bullet-copy {
+  font-size: 11.5px;
+  line-height: 1.32;
+  color: var(--text-muted, #adc4b0);
+}
+.tutorial-bullet-copy strong {
+  color: var(--text-main, #ffffff);
+  font-weight: 700;
+}
+
+/* Drag & Drop Mini-Showcase */
+.tutorial-drag-demo {
+  margin-top: 4px;
+  padding: 9px 10px 10px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.24);
+  border: 1px dashed rgba(134, 229, 156, 0.4);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tutorial-drag-demo-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted, #adc4b0);
+}
+.tutorial-drag-file-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(134, 229, 156, 0.18);
+  border: 1px solid var(--accent, #86e59c);
+  color: var(--accent, #86e59c);
+  font-size: 10.5px;
+  font-weight: 700;
+  animation: tutorialChipFloat 3.6s ease-in-out infinite;
+}
+.tutorial-drag-zones {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+.tutorial-drag-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 6px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-color, rgba(255, 255, 255, 0.1));
+  color: var(--text-muted, #adc4b0);
+  text-align: center;
+  animation: tutorialZoneCycle 4.8s ease-in-out infinite;
+}
+.tutorial-drag-zone.zone-left { animation-delay: 0s; }
+.tutorial-drag-zone.zone-center { animation-delay: 1.6s; }
+.tutorial-drag-zone.zone-right { animation-delay: 3.2s; }
+.tutorial-drag-zone strong {
+  font-size: 11.5px;
+  color: var(--text-main, #ffffff);
+  line-height: 1.15;
+}
+.tutorial-drag-zone small {
+  font-size: 10px;
+  color: var(--text-muted, #adc4b0);
+  line-height: 1.15;
+}
+
+@keyframes tutorialChipFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+@keyframes tutorialZoneCycle {
+  0%, 12% {
+    border-color: var(--accent, #86e59c);
+    background: rgba(134, 229, 156, 0.14);
+    color: var(--accent, #86e59c);
+  }
+  33%, 100% {
+    border-color: var(--border-color, rgba(255, 255, 255, 0.1));
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-muted, #adc4b0);
+  }
+}
+
+/* Footer & Clickable Progress Dots */
+.tutorial-footer-area {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 10px;
+  flex-shrink: 0;
+}
+.tutorial-fixed-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 0;
+  flex-shrink: 0;
+}
+.tutorial-fixed-footer .tutorial-nav-btn {
+  width: auto;
+  flex: 0 0 auto;
+  min-width: 118px;
+  padding: 9px 16px;
+  gap: 6px;
+}
+.tutorial-fixed-footer .tutorial-compact-btn {
+  width: auto;
+  flex: 0 0 auto;
+  min-width: 92px;
+  padding: 8px 14px;
+  font-size: 13px;
+  gap: 5px;
+}
+
+.tutorial-progress-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+.tutorial-progress-dot {
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  cursor: pointer;
+  transition: width 0.25s ease, background-color 0.2s ease, transform 0.15s ease;
+  flex-shrink: 0;
+}
+.tutorial-progress-dot:hover {
+  background: rgba(134, 229, 156, 0.65);
+  transform: scale(1.2);
+}
+.tutorial-progress-dot.visited {
+  background: rgba(134, 229, 156, 0.45);
+}
+.tutorial-progress-dot.active {
+  width: 20px;
+  background: var(--accent, #86e59c);
+}
+
+/* Exit Notification Toast with smooth fade-out */
+.tutorial-exit-toast {
+  position: fixed;
+  bottom: 92px;
+  left: 50%;
+  transform: translate3d(-50%, 0, 0);
+  opacity: 1;
+  z-index: 10001;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: var(--panel-bg, #222222);
+  border: 1px solid var(--accent, #86e59c);
+  color: var(--text-main, #ffffff);
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  animation: modalOverlayFadeIn 0.24s ease-out;
+  transition: opacity 0.42s ease, transform 0.42s ease;
+}
+.tutorial-exit-toast.fading-out {
+  opacity: 0;
+  transform: translate3d(-50%, 10px, 0);
+  pointer-events: none;
+}
+.tutorial-exit-toast-icon { color: var(--accent, #86e59c); display: flex; align-items: center; }
+.tutorial-exit-toast-close { background: transparent; border: none; color: var(--text-muted, #adc4b0); display: flex; align-items: center; cursor: pointer; padding: 2px; }
+
+/* Light Theme Overrides */
+.theme-light .tutorial-feature-pill,
+.theme-light .tutorial-cmd-card,
+.theme-light .tutorial-bullet-item,
+.theme-light .tutorial-drag-demo { background: rgba(0, 0, 0, 0.04); border-color: rgba(0, 0, 0, 0.12); }
+.theme-light .tutorial-drag-demo { border-style: dashed; border-color: rgba(30, 126, 52, 0.45); }
+.theme-light .tutorial-drag-zone { background: rgba(0, 0, 0, 0.04); border-color: rgba(0, 0, 0, 0.12); }
+.theme-light .tutorial-exit-pill { background: rgba(0, 0, 0, 0.05); border-color: rgba(0, 0, 0, 0.12); color: var(--text-main); }
+.theme-light .tutorial-progress-dot { background: rgba(0, 0, 0, 0.18); }
+.theme-light .tutorial-progress-dot.visited { background: rgba(30, 126, 52, 0.45); }
+.theme-light .tutorial-progress-dot.active { background: var(--accent, #1e7e34); }

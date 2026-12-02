@@ -1,5 +1,5 @@
 /* oxlint-disable react/only-export-components */
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import type { Theme, RightPanelMode, MenuView, Track, Playlist, ImportPlaylistModalData } from '../types';
 
 export interface UIContextValue {
@@ -33,6 +33,16 @@ export interface UIContextValue {
   setDeletePlaylistModal: React.Dispatch<React.SetStateAction<Playlist | null>>;
   editPlaylistModal: Playlist | null;
   setEditPlaylistModal: React.Dispatch<React.SetStateAction<Playlist | null>>;
+  isSettingsOpen: boolean;
+  setIsSettingsOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  isTutorialOpen: boolean;
+  setIsTutorialOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  tutorialExitToast: boolean;
+  tutorialToastFading: boolean;
+  dismissTutorialToast: () => void;
+  openSettings: () => void;
+  startTutorial: () => void;
+  exitTutorial: (showNotice?: boolean) => void;
 }
 
 const UIContext = createContext<UIContextValue | null>(null);
@@ -72,6 +82,61 @@ export const UIProvider: React.FC<{ children: React.ReactNode }> = ({ children }
   const [deleteTrackModal, setDeleteTrackModal] = useState<Track | null>(null);
   const [deletePlaylistModal, setDeletePlaylistModal] = useState<Playlist | null>(null);
   const [editPlaylistModal, setEditPlaylistModal] = useState<Playlist | null>(null);
+
+  const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
+  const [isTutorialOpen, setIsTutorialOpen] = useState<boolean>(() => {
+    return !localStorage.getItem('debit_tutorial_seen_v1');
+  });
+  const [tutorialExitToast, setTutorialExitToast] = useState<boolean>(false);
+  const [tutorialToastFading, setTutorialToastFading] = useState<boolean>(false);
+  const fadeTimerRef = useRef<number | null>(null);
+  const hideTimerRef = useRef<number | null>(null);
+
+  const clearToastTimers = () => {
+    if (fadeTimerRef.current) window.clearTimeout(fadeTimerRef.current);
+    if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
+  };
+
+  const dismissTutorialToast = useCallback(() => {
+    clearToastTimers();
+    setTutorialToastFading(true);
+    hideTimerRef.current = window.setTimeout(() => {
+      setTutorialExitToast(false);
+      setTutorialToastFading(false);
+    }, 420);
+  }, []);
+
+  const openSettings = useCallback(() => {
+    setIsTutorialOpen(false);
+    setIsSettingsOpen(true);
+  }, []);
+
+  const startTutorial = useCallback(() => {
+    clearToastTimers();
+    setIsSettingsOpen(false);
+    setTutorialExitToast(false);
+    setTutorialToastFading(false);
+    setLeftCollapsed(false);
+    setRightCollapsed(false);
+    setIsTutorialOpen(true);
+  }, []);
+
+  const exitTutorial = useCallback((showNotice = true) => {
+    localStorage.setItem('debit_tutorial_seen_v1', 'true');
+    setIsTutorialOpen(false);
+    if (showNotice) {
+      clearToastTimers();
+      setTutorialToastFading(false);
+      setTutorialExitToast(true);
+      fadeTimerRef.current = window.setTimeout(() => {
+        setTutorialToastFading(true);
+      }, 3600);
+      hideTimerRef.current = window.setTimeout(() => {
+        setTutorialExitToast(false);
+        setTutorialToastFading(false);
+      }, 4050);
+    }
+  }, []);
 
   useEffect(() => {
     localStorage.setItem('theme', theme);
@@ -127,7 +192,17 @@ export const UIProvider: React.FC<{ children: React.ReactNode }> = ({ children }
         deletePlaylistModal,
         setDeletePlaylistModal,
         editPlaylistModal,
-        setEditPlaylistModal
+        setEditPlaylistModal,
+        isSettingsOpen,
+        setIsSettingsOpen,
+        isTutorialOpen,
+        setIsTutorialOpen,
+        tutorialExitToast,
+        tutorialToastFading,
+        dismissTutorialToast,
+        openSettings,
+        startTutorial,
+        exitTutorial
       }}
     >
       {children}

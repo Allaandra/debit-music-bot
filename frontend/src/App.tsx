@@ -15,9 +15,9 @@ import './assets/css/MainPanel.css';
 import './assets/css/RightSidebar.css';
 import './assets/css/PlayerBar.css';
 import './assets/css/Modals.css';
+import './assets/css/SettingsModal.css';
+import './assets/css/TutorialModal.css';
 import './assets/css/SfxPanel.css';
-
-
 
 function AppLayout() {
   const { theme, setActiveMenuId, setMenuView } = useUI();
@@ -36,11 +36,9 @@ function AppLayout() {
         <MainPanel />
         <RightSidebar />
         <DragDropOverlay />
-  
       </div>
       <PlayerBar />
       <Modals />
-
     </div>
   );
 }
@@ -77,7 +75,3 @@ export default function App() {
     </ErrorBoundary>
   );
 }
-
-
-
-
