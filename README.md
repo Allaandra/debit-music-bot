@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="frontend/public/debit_avatar_d20.svg" alt="Debit Music Bot" width="128" />
+
 # Debit Music Bot 🎧🐉
 
 [![English](https://img.shields.io/badge/Language-English-blue?style=flat-square)](README.md)
@@ -23,6 +25,7 @@
   - **Playback Management:** Play, Pause, Fast Seek, Shuffle, and Repeat (track or queue).
   - **Dual Volume Control:** Independent real-time sliders for background music and sound effects (0–200%).
   - **Live Synchronization:** Real-time state synchronization across all connected browser tabs via **Socket.IO** (instant updates, no polling).
+  - **Settings & Interactive Guide:** Dedicated Settings modal (Forest / Dark / Light themes, Music/SFX mixer defaults, workspace panels) and a 13-step interactive spotlight tutorial.
   - **Parallax Login Screen:** 3D multi-layer parallax authentication view featuring Canvas sparkles, responsive controls, and accessible typography.
 
 - ⚔️ **SFX Soundboard & Ambience:**
@@ -32,7 +35,8 @@
   - **Campaign Sharing:** Global sound sharing toggle (`isGlobal` 🌐) to share assets across multiple campaigns.
 
 - 🎵 **Multi-Source Audio Streaming:**
-  - **Streaming Integration:** Native playback for YouTube links, Spotify tracks/playlists, and SoundCloud streams.
+  - **Interactive Live Search:** Debounced dropdown picker with `Auto`, `SoundCloud`, and `YouTube` tabs, track covers, durations, keyboard navigation, and instant add to your active library or playlist.
+  - **Streaming Integration:** Native playback for YouTube links, SoundCloud streams, and Spotify tracks/playlists (up to 100 tracks).
   - **Fault-Tolerant Pipeline:** Powered by `yt-dlp` and `ffmpeg` with auto-reconnection, 403 Forbidden CloudFront token upgrade, and automatic SoundCloud fallback.
   - **Local Media Support:** Direct playback of files from disk (`.mp3`, `.wav`, `.ogg`, `.flac`, `.m4a`, `.aac`, `.opus`).
   - **3-Zone Drag & Drop:** Batch audio upload (up to 50 files) directly into playlists or specific SFX categories.
@@ -48,14 +52,18 @@
 
 ## 💬 Discord Commands
 
+Both `/slash` commands and classic `!prefix` commands are supported (`/panel` and `/help` reply ephemerally):
+
 | Command | Description |
 | :--- | :--- |
-| `!join` | Connects the bot to your current voice channel and pairs your session with the web panel |
-| `!leave` | Stops playback, clears the queue, and disconnects the bot from the voice channel |
-| `!np` | Displays the currently playing track, artist, status, and visual text progress bar |
-| `!panel` | Posts a direct clickable link to the web control dashboard in chat |
-| `!ping` | Measures message latency and Discord WebSocket heartbeat ping |
-| `!help` | Displays the list of all available bot commands |
+| `/join` / `!join` | Connects the bot to your current voice channel and pairs your session with the web panel |
+| `/leave` / `!leave` | Stops playback, clears the queue, and disconnects the bot from the voice channel |
+| `/np` / `!np` | Displays the currently playing track, artist, status, and visual text progress bar |
+| `/panel` / `!panel` | Posts a direct clickable link to the web control dashboard |
+| `/ping` / `!ping` | Measures message latency and Discord WebSocket heartbeat ping |
+| `/help` / `!help` | Displays the list of all available bot commands |
+
+> **Auto-Leave:** When zero human users remain in the bot's voice channel, the bot automatically stops audio/SFX loops, clears the queue, and disconnects after 5 minutes (configurable via `AUTO_LEAVE_MINUTES`).
 
 ---
 
@@ -84,6 +92,7 @@
    - `DISCORD_CLIENT_ID` — application Client ID.
    - `DISCORD_CLIENT_SECRET` — application Client Secret.
    - `JWT_SECRET` — secret key for signing web session tokens.
+   - `AUTO_LEAVE_MINUTES` *(optional)* — idle timeout in minutes before disconnecting from an empty voice channel (default `5`; set `0` to disable).
 
 4. **Launch the bot:**
    - **Windows:** Double-click `start_bot.bat`.
@@ -103,4 +112,4 @@ The web dashboard will automatically open at `http://localhost:3001`.
 - **Backend:** Node.js, Express 5, Socket.IO, Prisma ORM, SQLite.
 - **Audio Core:** `@discordjs/voice`, FFmpeg, yt-dlp, music-metadata.
 - **Frontend:** React 19, TypeScript, Vite, Lucide Icons, React Query, Context API.
-- **Styling:** Modular CSS, Glassmorphism, Dual Theme (Forest Dark / Eye-Care Sage Light).
+- **Styling:** Modular CSS, Glassmorphism, Triple Theme (Forest / Dark / Eye-Care Sage Light).
