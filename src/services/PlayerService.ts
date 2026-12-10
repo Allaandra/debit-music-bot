@@ -138,6 +138,11 @@ export class PlayerService extends EventEmitter {
         this.emit('stateUpdate', this.getStatus());
     }
 
+    stopAllSfxLoops() {
+        this.streamer.stopAllSfxLoops();
+        this.emit('stateUpdate', this.getStatus());
+    }
+
     getLoopingSfxIds(): number[] {
         return this.streamer.getLoopingSfxIds();
     }

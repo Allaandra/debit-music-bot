@@ -6,6 +6,28 @@ import { syncUserSoundsThrottled } from './files';
 import { TrackResolver } from '../../services/TrackResolver';
 import { TrackSearchService, isAbortError, type SearchPlatform } from '../../services/TrackSearchService';
 
+async function attachTrackToOwnedPlaylist(userId: string, trackId: number, playlistId: unknown): Promise<void> {
+    const parsedPlaylistId = Number(playlistId);
+    if (!Number.isInteger(parsedPlaylistId) || parsedPlaylistId <= 0) return;
+
+    const ownedPlaylist = await prisma.playlist.findFirst({
+        where: { id: parsedPlaylistId, ownerId: userId }
+    });
+    if (!ownedPlaylist) return;
+
+    const maxTrack = await prisma.playlistTrack.findFirst({
+        where: { playlistId: parsedPlaylistId },
+        orderBy: { position: 'desc' }
+    });
+    await prisma.playlistTrack.create({
+        data: {
+            playlistId: parsedPlaylistId,
+            trackId,
+            position: (maxTrack?.position || 0) + 1
+        }
+    });
+}
+
 export default function tracksRoutes() {
     const router = Router();
 
@@ -115,25 +137,7 @@ export default function tracksRoutes() {
                         }
                     });
 
-                    const parsedPlaylistId = Number(playlistId);
-                    if (Number.isInteger(parsedPlaylistId) && parsedPlaylistId > 0) {
-                        const ownedPlaylist = await prisma.playlist.findFirst({
-                            where: { id: parsedPlaylistId, ownerId: userId }
-                        });
-                        if (ownedPlaylist) {
-                            const maxTrack = await prisma.playlistTrack.findFirst({
-                                where: { playlistId: parsedPlaylistId },
-                                orderBy: { position: 'desc' }
-                            });
-                            await prisma.playlistTrack.create({
-                                data: {
-                                    playlistId: parsedPlaylistId,
-                                    trackId: result.id,
-                                    position: (maxTrack?.position || 0) + 1
-                                }
-                            });
-                        }
-                    }
+                    await attachTrackToOwnedPlaylist(userId, result.id, playlistId);
 
                     TrackResolver.prefetchTrack('url', cleanQuery);
                     return res.json({ status: 'success', id: result.id, track: result });
@@ -153,6 +157,7 @@ export default function tracksRoutes() {
                     ownerId: userId
                 }
             });
+            await attachTrackToOwnedPlaylist(userId, result.id, playlistId);
             res.json({ status: 'success', id: result.id, track });
         } catch (e: any) {
             res.status(500).json({ error: e.message });

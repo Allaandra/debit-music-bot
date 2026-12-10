@@ -1,5 +1,6 @@
 import youtubedl from 'youtube-dl-exec';
-import { isPreviewEntry, resolveCookieFilePath } from './ResolverUtils';
+import { isPreviewEntry } from './ResolverUtils';
+import { CookiePoolService, isCookieAuthError } from './CookiePoolService';
 
 export type SearchPlatform = 'auto' | 'soundcloud' | 'youtube';
 
@@ -62,33 +63,8 @@ function getCachedSearch(key: string): SearchCandidate[] | null {
     return entry.results;
 }
 
-/**
- * Executes a flat yt-dlp search subprocess that aborts and kills the child process
- * immediately on signal cancellation or timeout.
- */
-async function execYtDlpSearch(target: string, isYoutube: boolean, signal?: AbortSignal): Promise<any> {
-    if (signal?.aborted) {
-        throw createAbortError();
-    }
-
-    const opts: Record<string, any> = {
-        dumpSingleJson: true,
-        flatPlaylist: true,
-        noWarnings: true,
-        skipDownload: true,
-        noCheckCertificates: true,
-        jsRuntimes: 'node'
-    };
-
-    if (isYoutube) {
-        opts.extractorArgs = 'youtube:player_client=web_embedded,web';
-        const cookiePath = resolveCookieFilePath();
-        if (cookiePath) {
-            opts.cookies = cookiePath;
-        } else if (process.env.YOUTUBE_BROWSER_COOKIES) {
-            opts.cookiesFromBrowser = process.env.YOUTUBE_BROWSER_COOKIES;
-        }
-    }
+async function runSubprocessWithAbort(target: string, opts: Record<string, any>, signal?: AbortSignal): Promise<any> {
+    if (signal?.aborted) throw createAbortError();
 
     const localController = new AbortController();
     const subprocess = youtubedl.exec(target, opts as any, { signal: localController.signal });
@@ -118,6 +94,59 @@ async function execYtDlpSearch(target: string, isYoutube: boolean, signal?: Abor
         clearTimeout(timeoutId);
         signal?.removeEventListener('abort', abortHandler);
     }
+}
+
+/**
+ * Executes a flat yt-dlp search subprocess that aborts and kills the child process
+ * immediately on signal cancellation or timeout, with multi-cookie failover for YouTube.
+ */
+async function execYtDlpSearch(target: string, isYoutube: boolean, signal?: AbortSignal): Promise<any> {
+    if (signal?.aborted) {
+        throw createAbortError();
+    }
+
+    const baseOpts: Record<string, any> = {
+        dumpSingleJson: true,
+        flatPlaylist: true,
+        noWarnings: true,
+        skipDownload: true,
+        noCheckCertificates: true,
+        jsRuntimes: 'node'
+    };
+
+    if (!isYoutube) {
+        return runSubprocessWithAbort(target, baseOpts, signal);
+    }
+
+    baseOpts.extractorArgs = 'youtube:player_client=web_embedded,web';
+    const slots = CookiePoolService.getOrderedActiveSlots();
+
+    if (slots.length > 0) {
+        let lastErr: any;
+        for (const slot of slots) {
+            if (signal?.aborted) throw createAbortError();
+            try {
+                const parsed = await runSubprocessWithAbort(target, { ...baseOpts, cookies: slot.filePath }, signal);
+                CookiePoolService.markSlotSuccess(slot.id);
+                return parsed;
+            } catch (err: any) {
+                if (isAbortError(err) || signal?.aborted) throw err;
+                lastErr = err;
+                const msg = err?.stderr || err?.message || '';
+                if (isCookieAuthError(msg)) {
+                    CookiePoolService.markSlotFailure(slot.id, msg);
+                    continue;
+                }
+                throw err;
+            }
+        }
+        throw lastErr;
+    }
+
+    if (process.env.YOUTUBE_BROWSER_COOKIES) {
+        baseOpts.cookiesFromBrowser = process.env.YOUTUBE_BROWSER_COOKIES;
+    }
+    return runSubprocessWithAbort(target, baseOpts, signal);
 }
 
 function pickThumbnail(entry: any, preferLast: boolean): string | null {

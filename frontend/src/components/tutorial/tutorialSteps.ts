@@ -249,7 +249,7 @@ export const SPOTLIGHT_STEPS: SpotlightStep[] = [
     trimLeft: 24,
     badge: 'Step 11 of 13 • SFX Soundboard',
     title: 'DM Soundboard & Ambient Loops',
-    text: 'Layer combat effects and seamless ambient beds over your music:',
+    text: 'Layer combat effects and ambient beds (you can turn off the SFX module anytime in Settings):',
     bullets: [
       {
         icon: 'upload',

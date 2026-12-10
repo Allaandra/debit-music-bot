@@ -5,19 +5,19 @@ import { RightInfoPanel } from './RightInfoPanel';
 import { RightSfxPanel } from './RightSfxPanel';
 
 export const RightSidebar = () => {
-  const { rightCollapsed, rightPanelMode } = useUI();
+  const { rightCollapsed, rightPanelMode, sfxEnabled } = useUI();
 
   return (
     <>
       <aside className={`right-sidebar ${rightCollapsed ? 'collapsed' : ''}`}>
         <div className="right-sidebar-inner">
           <div className="right-sidebar-content">
-            {rightPanelMode === 'queue' ? (
-              <RightQueuePanel />
-            ) : rightPanelMode === 'sfx' ? (
+            {rightPanelMode === 'sfx' && sfxEnabled ? (
               <RightSfxPanel />
-            ) : (
+            ) : rightPanelMode === 'info' ? (
               <RightInfoPanel />
+            ) : (
+              <RightQueuePanel />
             )}
           </div>
         </div>

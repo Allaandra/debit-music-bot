@@ -1,4 +1,4 @@
-import React, { useState, useLayoutEffect, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useLayoutEffect, useEffect, useCallback, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useUI } from '../context/UIContext';
 import {
@@ -8,7 +8,7 @@ import {
   Repeat, ListMusic, Info, Tag
 } from 'lucide-react';
 import {
-  CHAT_COMMANDS, INTRO_STEPS_META, SPOTLIGHT_STEPS, TOTAL_STEPS, type TutorialBulletIcon
+  CHAT_COMMANDS, INTRO_STEPS_META, SPOTLIGHT_STEPS, type TutorialBulletIcon
 } from './tutorial/tutorialSteps';
 import { TutorialDragDemo } from './tutorial/TutorialDragDemo';
 
@@ -16,11 +16,6 @@ interface TargetRect { top: number; left: number; width: number; height: number;
 
 const INTRO_W = 540;
 const INTRO_H = 420;
-
-const ALL_STEP_LABELS = [
-  ...INTRO_STEPS_META.map((s) => s.shortTitle),
-  ...SPOTLIGHT_STEPS.map((s) => s.shortTitle)
-];
 
 const BULLET_ICONS: Record<TutorialBulletIcon, React.ReactNode> = {
   link: <Link2 size={14} />, disc: <Disc3 size={14} />, upload: <Upload size={14} />,
@@ -34,9 +29,19 @@ const BULLET_ICONS: Record<TutorialBulletIcon, React.ReactNode> = {
 
 const TutorialDialog: React.FC = () => {
   const {
-    leftCollapsed, rightCollapsed, rightPanelMode,
+    sfxEnabled, leftCollapsed, rightCollapsed, rightPanelMode,
     exitTutorial, setLeftCollapsed, setRightCollapsed, setRightPanelMode
   } = useUI();
+
+  const activeSpotlights = useMemo(
+    () => (sfxEnabled ? SPOTLIGHT_STEPS : SPOTLIGHT_STEPS.filter((s) => s.id !== 'right-sfx')),
+    [sfxEnabled]
+  );
+  const allStepLabels = useMemo(
+    () => [...INTRO_STEPS_META.map((s) => s.shortTitle), ...activeSpotlights.map((s) => s.shortTitle)],
+    [activeSpotlights]
+  );
+  const totalSteps = allStepLabels.length;
 
   const initialSidebarRef = useRef({ leftCollapsed, rightCollapsed, rightPanelMode });
   const [step, setStep] = useState(0);
@@ -44,8 +49,9 @@ const TutorialDialog: React.FC = () => {
   const [viewport, setViewport] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }));
 
   const introCount = INTRO_STEPS_META.length;
-  const isSpotlightPhase = step >= introCount;
-  const currentSpotlight = isSpotlightPhase ? SPOTLIGHT_STEPS[step - introCount] : null;
+  const clampedStep = Math.min(step, totalSteps - 1);
+  const isSpotlightPhase = clampedStep >= introCount;
+  const currentSpotlight = isSpotlightPhase ? activeSpotlights[clampedStep - introCount] : null;
 
   const handleExit = useCallback(
     (showToast: boolean) => {
@@ -69,7 +75,7 @@ const TutorialDialog: React.FC = () => {
       return;
     }
 
-    const cfg = SPOTLIGHT_STEPS[currentStep - INTRO_STEPS_META.length];
+    const cfg = activeSpotlights[currentStep - INTRO_STEPS_META.length];
     if (!cfg) return;
 
     const elements = Array.from(document.querySelectorAll(cfg.selector));
@@ -112,12 +118,12 @@ const TutorialDialog: React.FC = () => {
         ? prev
         : nextRect
     );
-  }, []);
+  }, [activeSpotlights]);
 
   // Apply panel transitions required for the current spotlight step
   useLayoutEffect(() => {
-    if (step < INTRO_STEPS_META.length) return;
-    const action = SPOTLIGHT_STEPS[step - INTRO_STEPS_META.length]?.panelAction;
+    if (clampedStep < INTRO_STEPS_META.length) return;
+    const action = activeSpotlights[clampedStep - INTRO_STEPS_META.length]?.panelAction;
     if (action === 'expandLeft') {
       setLeftCollapsed(false);
     } else if (action === 'openSfx') {
@@ -130,15 +136,15 @@ const TutorialDialog: React.FC = () => {
       setRightCollapsed(false);
       setRightPanelMode('info');
     }
-  }, [step, setLeftCollapsed, setRightCollapsed, setRightPanelMode]);
+  }, [clampedStep, activeSpotlights, setLeftCollapsed, setRightCollapsed, setRightPanelMode]);
 
   // Measure synchronously before paint so the unified card moves without jumping
   useLayoutEffect(() => {
-    measureTarget(step);
-  }, [step, leftCollapsed, rightCollapsed, rightPanelMode, measureTarget]);
+    measureTarget(clampedStep);
+  }, [clampedStep, leftCollapsed, rightCollapsed, rightPanelMode, measureTarget]);
 
   useEffect(() => {
-    const onResize = () => measureTarget(step);
+    const onResize = () => measureTarget(clampedStep);
     const t1 = window.setTimeout(onResize, 120);
     const t2 = window.setTimeout(onResize, 320);
     window.addEventListener('resize', onResize);
@@ -147,12 +153,12 @@ const TutorialDialog: React.FC = () => {
       window.clearTimeout(t2);
       window.removeEventListener('resize', onResize);
     };
-  }, [step, leftCollapsed, rightCollapsed, rightPanelMode, measureTarget]);
+  }, [clampedStep, leftCollapsed, rightCollapsed, rightPanelMode, measureTarget]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'ArrowRight') {
-        setStep((prev) => (prev < TOTAL_STEPS - 1 ? prev + 1 : prev));
+        setStep((prev) => (prev < totalSteps - 1 ? prev + 1 : prev));
       } else if (e.key === 'ArrowLeft') {
         setStep((prev) => (prev > 0 ? prev - 1 : prev));
       } else if (e.key === 'Escape') {
@@ -163,7 +169,7 @@ const TutorialDialog: React.FC = () => {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleExit]);
+  }, [handleExit, totalSteps]);
 
   const getUnifiedCardStyle = (): React.CSSProperties => {
     if (!isSpotlightPhase || !targetRect || !currentSpotlight) {
@@ -209,11 +215,11 @@ const TutorialDialog: React.FC = () => {
   };
 
   const badgeText =
-    step === 0
-      ? `Step 1 of ${TOTAL_STEPS} • Welcome`
-      : step === 1
-      ? `Step 2 of ${TOTAL_STEPS} • Commands`
-      : currentSpotlight?.badge || '';
+    clampedStep === 0
+      ? `Step 1 of ${totalSteps} • Welcome`
+      : clampedStep === 1
+      ? `Step 2 of ${totalSteps} • Commands`
+      : (currentSpotlight?.badge || '').replace(/Step \d+ of \d+/, `Step ${clampedStep + 1} of ${totalSteps}`);
 
   return (
     <div className={`tutorial-backdrop-blocker ${isSpotlightPhase ? 'spotlight-mode' : 'intro-mode'}`}>
@@ -340,25 +346,25 @@ const TutorialDialog: React.FC = () => {
 
         <div className="tutorial-footer-area">
           <div className="tutorial-progress-dots" role="tablist" aria-label="Tutorial steps">
-            {ALL_STEP_LABELS.map((label, idx) => (
+            {allStepLabels.map((label, idx) => (
               <button
                 key={label}
                 type="button"
-                className={`tutorial-progress-dot ${idx === step ? 'active' : idx < step ? 'visited' : ''}`}
+                className={`tutorial-progress-dot ${idx === clampedStep ? 'active' : idx < clampedStep ? 'visited' : ''}`}
                 onClick={() => setStep(idx)}
                 title={`${idx + 1}. ${label}`}
                 aria-label={`Go to step ${idx + 1}: ${label}`}
-                aria-current={idx === step ? 'step' : undefined}
+                aria-current={idx === clampedStep ? 'step' : undefined}
               />
             ))}
           </div>
 
           <div className="tutorial-fixed-footer">
-            {step > 0 ? (
+            {clampedStep > 0 ? (
               <button
                 type="button"
                 className={`modal-btn-secondary ${isSpotlightPhase ? 'tutorial-compact-btn' : 'tutorial-nav-btn'}`}
-                onClick={() => setStep(step - 1)}
+                onClick={() => setStep(clampedStep - 1)}
               >
                 <ChevronLeft size={15} />
                 <span>Back</span>
@@ -367,11 +373,11 @@ const TutorialDialog: React.FC = () => {
               <div />
             )}
 
-            {step < TOTAL_STEPS - 1 ? (
+            {clampedStep < totalSteps - 1 ? (
               <button
                 type="button"
                 className={`modal-btn-primary ${isSpotlightPhase ? 'tutorial-compact-btn' : 'tutorial-nav-btn'}`}
-                onClick={() => setStep(step + 1)}
+                onClick={() => setStep(clampedStep + 1)}
               >
                 <span>Next</span>
                 <ChevronRight size={15} />

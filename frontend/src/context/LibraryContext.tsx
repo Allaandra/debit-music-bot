@@ -168,7 +168,7 @@ export const LibraryProvider: React.FC<{ children: React.ReactNode }> = ({ child
     e.preventDefault();
     if (!newTrackInput) return;
     try {
-      const data = await api.addTrack(newTrackInput);
+      const data = await api.addTrack(newTrackInput, 'url', { playlistId: activePlaylistId });
 
       if (data?.status === 'playlist_detected') {
         ui.setImportPlaylistModal({ query: newTrackInput, title: data.title, count: data.total_tracks });
@@ -284,10 +284,12 @@ export const LibraryProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const file = e.target.files[0];
 
     try {
-      await api.uploadFile(file);
+      await api.uploadFile(file, activePlaylistId ?? undefined);
       fetchTracks();
     } catch (err) {
       console.error('Upload failed', err);
+    } finally {
+      e.target.value = '';
     }
   };
 

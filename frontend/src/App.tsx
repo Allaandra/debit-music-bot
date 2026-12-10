@@ -16,6 +16,7 @@ import './assets/css/RightSidebar.css';
 import './assets/css/PlayerBar.css';
 import './assets/css/Modals.css';
 import './assets/css/SettingsModal.css';
+import './assets/css/CookiesSettings.css';
 import './assets/css/TutorialModal.css';
 import './assets/css/SearchPopover.css';
 import './assets/css/SfxPanel.css';

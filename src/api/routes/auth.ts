@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import path from 'path';
 import fs from 'fs';
 import { JWT_SECRET } from '../middlewares/authMiddleware';
+import { canManageCookies, isCookieAdmin } from '../../services/CookiePoolService';
 
 export default function authRoutes() {
     const router = Router();
@@ -143,11 +144,15 @@ export default function authRoutes() {
         if (!token) return res.status(401).json({ error: 'Not authenticated' });
 
         try {
-            const decoded = jwt.verify(token, JWT_SECRET);
-            if ((decoded as any)?.id) {
-                ensureUserDirectories((decoded as any).id);
+            const decoded = jwt.verify(token, JWT_SECRET) as Record<string, any>;
+            if (decoded?.id) {
+                ensureUserDirectories(decoded.id);
             }
-            res.json(decoded);
+            res.json({
+                ...decoded,
+                isAdmin: isCookieAdmin(decoded?.id),
+                canManageCookies: canManageCookies(decoded?.id)
+            });
         } catch (e) {
             res.status(401).json({ error: 'Invalid token' });
         }

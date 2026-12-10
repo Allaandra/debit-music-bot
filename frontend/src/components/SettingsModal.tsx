@@ -4,6 +4,7 @@ import { useUI } from '../context/UIContext';
 import { usePlayback } from '../context/PlaybackContext';
 import { useAuth } from '../context/AuthContext';
 import type { Theme, RightPanelMode } from '../types';
+import { CookiesSettingsSection } from './settings/CookiesSettingsSection';
 import {
   Settings, BookOpen, X, Palette, Volume2, Swords, LayoutList, LayoutGrid,
   ListMusic, Info, RotateCcw, LogOut, CheckCircle2, Play
@@ -17,8 +18,9 @@ const THEME_OPTIONS: { id: Theme; name: string; sub: string; swatch: string; acc
 
 export const SettingsModal: React.FC = () => {
   const {
-    theme, setTheme, leftCollapsed, setLeftCollapsed, rightCollapsed, setRightCollapsed,
-    rightPanelMode, setRightPanelMode, isSettingsOpen, setIsSettingsOpen, startTutorial
+    theme, setTheme, sfxEnabled, setSfxEnabled, leftCollapsed, setLeftCollapsed,
+    rightCollapsed, setRightCollapsed, rightPanelMode, setRightPanelMode,
+    isSettingsOpen, setIsSettingsOpen, startTutorial
   } = useUI();
   const { status, musicVolume, handleVolumeChange, sfxVolume, setSfxVolume } = usePlayback();
   const { user, logout } = useAuth();
@@ -55,6 +57,7 @@ export const SettingsModal: React.FC = () => {
 
   const handleResetWorkspace = () => {
     setTheme('forest');
+    setSfxEnabled(true);
     setLeftCollapsed(false);
     setRightCollapsed(false);
     setRightPanelMode('queue');
@@ -150,13 +153,15 @@ export const SettingsModal: React.FC = () => {
                 </div>
                 <input type="range" min="0" max="100" value={musicPercent} onChange={(e) => handleVolumeChange(Number(e.target.value) / 100)} className="settings-range-input" />
               </div>
-              <div className="settings-slider-row">
-                <div className="settings-slider-label">
-                  <span>SFX Volume (Boost up to 200%)</span>
-                  <strong className="settings-num-badge">{sfxPercent}%</strong>
+              {sfxEnabled && (
+                <div className="settings-slider-row">
+                  <div className="settings-slider-label">
+                    <span>SFX Volume (Boost up to 200%)</span>
+                    <strong className="settings-num-badge">{sfxPercent}%</strong>
+                  </div>
+                  <input type="range" min="0" max="200" value={sfxPercent} onChange={(e) => setSfxVolume(Number(e.target.value) / 100)} className="settings-range-input" />
                 </div>
-                <input type="range" min="0" max="200" value={sfxPercent} onChange={(e) => setSfxVolume(Number(e.target.value) / 100)} className="settings-range-input" />
-              </div>
+              )}
             </div>
           </section>
 
@@ -168,31 +173,49 @@ export const SettingsModal: React.FC = () => {
             <div className="settings-control-card">
               <div className="settings-option-row">
                 <div className="settings-option-text">
-                  <strong>SFX Soundboard Layout</strong>
-                  <small>Choose single-column list or compact 2-column grid</small>
+                  <strong>DM Soundboard (SFX Module)</strong>
+                  <small>Hide SFX controls, sidebar tab, and drop zone when playing music only</small>
                 </div>
                 <div className="settings-segmented-group">
-                  <button type="button" className={`settings-seg-btn ${sfxViewMode === 'single' ? 'active' : ''}`} onClick={() => handleSfxLayoutChange('single')}>
-                    <LayoutList size={14} />
-                    <span>1 Column</span>
+                  <button type="button" className={`settings-seg-btn ${sfxEnabled ? 'active' : ''}`} onClick={() => setSfxEnabled(true)}>
+                    <Swords size={14} />
+                    <span>Enabled</span>
                   </button>
-                  <button type="button" className={`settings-seg-btn ${sfxViewMode === 'double' ? 'active' : ''}`} onClick={() => handleSfxLayoutChange('double')}>
-                    <LayoutGrid size={14} />
-                    <span>2 Columns</span>
+                  <button type="button" className={`settings-seg-btn ${!sfxEnabled ? 'active' : ''}`} onClick={() => setSfxEnabled(false)}>
+                    <span>Hidden</span>
                   </button>
                 </div>
               </div>
 
+              {sfxEnabled && (
+                <div className="settings-option-row">
+                  <div className="settings-option-text">
+                    <strong>SFX Soundboard Layout</strong>
+                    <small>Choose single-column list or compact 2-column grid</small>
+                  </div>
+                  <div className="settings-segmented-group">
+                    <button type="button" className={`settings-seg-btn ${sfxViewMode === 'single' ? 'active' : ''}`} onClick={() => handleSfxLayoutChange('single')}>
+                      <LayoutList size={14} />
+                      <span>1 Column</span>
+                    </button>
+                    <button type="button" className={`settings-seg-btn ${sfxViewMode === 'double' ? 'active' : ''}`} onClick={() => handleSfxLayoutChange('double')}>
+                      <LayoutGrid size={14} />
+                      <span>2 Columns</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div className="settings-option-row">
                 <div className="settings-option-text">
                   <strong>Active Right Sidebar Mode</strong>
-                  <small>Switch between Queue, Track Info, and SFX</small>
+                  <small>{sfxEnabled ? 'Switch between Queue, Track Info, and SFX' : 'Switch between Queue and Track Info'}</small>
                 </div>
                 <div className="settings-segmented-group">
                   {([
                     { mode: 'queue', label: 'Queue', icon: <ListMusic size={14} /> },
                     { mode: 'info', label: 'Info', icon: <Info size={14} /> },
-                    { mode: 'sfx', label: 'SFX', icon: <Swords size={14} /> }
+                    ...(sfxEnabled ? [{ mode: 'sfx' as RightPanelMode, label: 'SFX', icon: <Swords size={14} /> }] : [])
                   ] as { mode: RightPanelMode; label: string; icon: React.ReactNode }[]).map((tab) => (
                     <button
                       key={tab.mode}
@@ -223,6 +246,8 @@ export const SettingsModal: React.FC = () => {
               </div>
             </div>
           </section>
+
+          {user?.canManageCookies && <CookiesSettingsSection />}
 
           <section className="settings-section">
             <div className="settings-profile-strip">

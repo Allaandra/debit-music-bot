@@ -10,6 +10,7 @@ import playlistsRoutes from './routes/playlists';
 import filesRoutes, { startBackgroundSoundSync } from './routes/files';
 import authRoutes from './routes/auth';
 import sfxRoutes from './routes/sfx';
+import cookiesRoutes from './routes/cookies';
 import { requireAuth, JWT_SECRET } from './middlewares/authMiddleware';
 
 import http from 'http';
@@ -58,6 +59,7 @@ export function startApi(client: Client) {
     app.use('/api/playlists', playlistsRoutes());
     app.use('/api', filesRoutes());
     app.use('/api/sfx', sfxRoutes(client));
+    app.use('/api/admin/cookies', cookiesRoutes());
 
     // Раздача статики React-приложения
     app.use(express.static(path.join(__dirname, '..', '..', 'frontend', 'dist')));

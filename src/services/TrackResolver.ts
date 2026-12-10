@@ -1,13 +1,11 @@
 import path from 'path';
-import fs from 'fs';
 import youtubedl from 'youtube-dl-exec';
 import spotifyUrlInfo from 'spotify-url-info';
 import { prisma } from '../database';
 import { Track } from './types';
+import { CookiePoolService } from './CookiePoolService';
 import {
     resolvedCache,
-    YOUTUBE_AUTH_COOKIE_NAMES,
-    resolveCookieFilePath,
     getCacheKey,
     upgradeSoundCloudM3u8Url,
     storeResolvedTrack,
@@ -30,61 +28,26 @@ let isPrefetchRunning = false;
 
 export class TrackResolver {
     /**
-     * Checks and logs the status of YouTube cookies at server startup.
+     * Checks and logs the status of the YouTube cookie pool at server startup.
      */
     static verifyAndLogCookies(): void {
-        const cookiePath = resolveCookieFilePath();
-        if (cookiePath) {
-            try {
-                const raw = fs.readFileSync(cookiePath, 'utf8');
-                const lines = raw.split(/\r?\n/).filter(l => l.trim() && !l.startsWith('#'));
-                const ytLines = lines.filter(l => l.includes('youtube.com') || l.includes('google.com'));
-                const nowSec = Math.floor(Date.now() / 1000);
+        const summary = CookiePoolService.getPoolSummary();
+        const adminStatus = summary.adminConfigured ? 'ADMIN_DISCORD_IDS настроен' : 'ADMIN_DISCORD_IDS не задан (веб-панель cookies скрыта)';
 
-                const authSet = new Set(YOUTUBE_AUTH_COOKIE_NAMES);
-                const foundAuth = new Set<string>();
-                let expiredAuthCount = 0;
-
-                for (const line of ytLines) {
-                    const parts = line.split('\t');
-                    const expiry = Number(parts[4]);
-                    const name = parts[5];
-                    if (name && authSet.has(name)) {
-                        if (expiry > 0 && expiry < nowSec) {
-                            expiredAuthCount++;
-                        } else {
-                            foundAuth.add(name);
-                        }
-                    }
-                }
-
-                if (foundAuth.size > 0 && expiredAuthCount === 0) {
-                    console.log(
-                        `[Cookies] ✅ Файл ${path.basename(cookiePath)} успешно собран и загружен: ` +
-                        `${ytLines.length} куки YouTube (ключи авторизации: ${foundAuth.size}/${YOUTUBE_AUTH_COOKIE_NAMES.length} активны, JS-runtime: node).`
-                    );
-                } else if (foundAuth.size > 0 && expiredAuthCount > 0) {
-                    console.warn(
-                        `[Cookies] ⚠️ Файл ${path.basename(cookiePath)} загружен (${ytLines.length} куки), но ${expiredAuthCount} ключей авторизации истекли.`
-                    );
-                } else {
-                    console.warn(
-                        `[Cookies] ⚠️ Файл ${path.basename(cookiePath)} найден (${ytLines.length} куки), но в нём нет ключей авторизации аккаунта YouTube.`
-                    );
-                }
-                return;
-            } catch (err: any) {
-                console.error(`[Cookies] ❌ Ошибка чтения файла cookies (${cookiePath}):`, err.message);
-                return;
-            }
-        }
-
-        if (process.env.YOUTUBE_BROWSER_COOKIES) {
-            console.log(`[Cookies] ✅ Включено автоматическое извлечение cookies из браузера: ${process.env.YOUTUBE_BROWSER_COOKIES}`);
+        if (summary.totalSlots > 0) {
+            console.log(
+                `[Cookies] 🍪 Пул YouTube cookies: слотов=${summary.totalSlots} ` +
+                `(активных=${summary.activeSlots}, cooldown=${summary.cooldownSlots}, истекших=${summary.expiredSlots}; ${adminStatus}).`
+            );
             return;
         }
 
-        console.warn('[Cookies] ⚠️ Куки YouTube не настроены (файл cookies.txt не найден).');
+        if (process.env.YOUTUBE_BROWSER_COOKIES) {
+            console.log(`[Cookies] ✅ Извлечение cookies из браузера: ${process.env.YOUTUBE_BROWSER_COOKIES} (${adminStatus}).`);
+            return;
+        }
+
+        console.warn(`[Cookies] ⚠️ Куки YouTube не настроены (${adminStatus}).`);
     }
 
     /**

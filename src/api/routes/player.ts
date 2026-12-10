@@ -199,6 +199,8 @@ export default function playerRoutes(client: Client) {
                 if (!isNaN(vol) && vol >= 0 && vol <= 2.0) {
                     guildPlayer.setSfxVolume(vol);
                 }
+            } else if (action === 'stopAllSfxLoops') {
+                guildPlayer.stopAllSfxLoops();
             }
 
             res.json({ status: 'success', state: guildPlayer.getStatus(), guildId: session.guildId });

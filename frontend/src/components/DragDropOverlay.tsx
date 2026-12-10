@@ -26,7 +26,7 @@ interface ToastState {
 export const DragDropOverlay: React.FC = () => {
   const queryClient = useQueryClient();
   const { activePlaylistId, activePlaylist } = useLibrary();
-  const { leftCollapsed, rightCollapsed, setRightPanelMode, setRightCollapsed } = useUI();
+  const { leftCollapsed, rightCollapsed, sfxEnabled, setRightPanelMode, setRightCollapsed } = useUI();
 
   const [isDragging, setIsDragging] = useState(false);
   const [activeZone, setActiveZone] = useState<'left' | 'center' | 'right'>('center');
@@ -108,7 +108,7 @@ export const DragDropOverlay: React.FC = () => {
         setHoveredPlaylist(null);
         setHoveredPlaylistRect(null);
         return;
-      } else if (e.clientX > cRect.right) {
+      } else if (e.clientX > cRect.right && sfxEnabled) {
         setActiveZone('right');
         setHoveredPlaylist(null);
         setHoveredPlaylistRect(null);
@@ -124,7 +124,7 @@ export const DragDropOverlay: React.FC = () => {
     setActiveZone('center');
     setHoveredPlaylist(null);
     setHoveredPlaylistRect(null);
-  }, [isDragging]);
+  }, [isDragging, sfxEnabled]);
 
   const handleDragLeave = useCallback((e: DragEvent) => {
     e.preventDefault();
@@ -204,7 +204,7 @@ export const DragDropOverlay: React.FC = () => {
       }
     } 
     // === ZONE 2: MIDDLE PANEL (MUSIC / TRACKS TABLE) ===
-    else if (activeZone === 'center') {
+    else if (activeZone === 'center' || (activeZone === 'right' && !sfxEnabled)) {
       const targetPlaylistId = activePlaylistId || undefined;
       const targetName = activePlaylist ? activePlaylist.name : 'Общая фонотека';
 
@@ -355,29 +355,31 @@ export const DragDropOverlay: React.FC = () => {
           </div>
 
           {/* PANEL 3: RIGHT SIDEBAR (SFX BOARD) */}
-          <div className={`drag-zone drag-zone-right ${rightCollapsed ? 'collapsed' : ''} ${activeZone === 'right' ? 'active' : 'dimmed'}`}>
-            <div className={`drag-zone-card ${rightCollapsed ? 'compact' : ''}`}>
-              <div className={`drag-zone-icon-wrap ${rightCollapsed ? 'compact' : ''}`}>
-                <Swords size={rightCollapsed ? 24 : 36} strokeWidth={2.2} />
+          {sfxEnabled && (
+            <div className={`drag-zone drag-zone-right ${rightCollapsed ? 'collapsed' : ''} ${activeZone === 'right' ? 'active' : 'dimmed'}`}>
+              <div className={`drag-zone-card ${rightCollapsed ? 'compact' : ''}`}>
+                <div className={`drag-zone-icon-wrap ${rightCollapsed ? 'compact' : ''}`}>
+                  <Swords size={rightCollapsed ? 24 : 36} strokeWidth={2.2} />
+                </div>
+                {!rightCollapsed ? (
+                  <>
+                    <h3 className="drag-zone-title">
+                      {fileCount > 1 ? `Загрузить ${fileCount} ${sfxPlural}` : 'Загрузить в SFX'}
+                    </h3>
+                    <div className="drag-zone-badge">
+                      <Swords size={12} />
+                      <span>Звуки боя и магии</span>
+                    </div>
+                    <p className="drag-zone-hint">
+                      Быстрые кнопки звуковых эффектов для ДМа
+                    </p>
+                  </>
+                ) : (
+                  <span className="drag-zone-title compact">SFX</span>
+                )}
               </div>
-              {!rightCollapsed ? (
-                <>
-                  <h3 className="drag-zone-title">
-                    {fileCount > 1 ? `Загрузить ${fileCount} ${sfxPlural}` : 'Загрузить в SFX'}
-                  </h3>
-                  <div className="drag-zone-badge">
-                    <Swords size={12} />
-                    <span>Звуки боя и магии</span>
-                  </div>
-                  <p className="drag-zone-hint">
-                    Быстрые кнопки звуковых эффектов для ДМа
-                  </p>
-                </>
-              ) : (
-                <span className="drag-zone-title compact">SFX</span>
-              )}
             </div>
-          </div>
+          )}
         </div>
       )}
 

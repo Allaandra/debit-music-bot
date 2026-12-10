@@ -1,41 +1,22 @@
-import path from 'path';
-import fs from 'fs';
 import youtubedl from 'youtube-dl-exec';
 import { Track } from './types';
+import {
+    CookiePoolService,
+    YOUTUBE_AUTH_COOKIE_NAMES,
+    isCookieAuthError,
+    resolveLegacyCookieFilePath
+} from './CookiePoolService';
+
+export { YOUTUBE_AUTH_COOKIE_NAMES };
+
+export function resolveCookieFilePath(): string | null {
+    return resolveLegacyCookieFilePath();
+}
 
 // Maximum cache TTL (capped by actual signed URL expiration time minus 60s safety margin)
 export const RESOLVE_CACHE_TTL_MS = 45 * 60 * 1000;
 export const MAX_RESOLVE_CACHE_SIZE = 500;
 export const resolvedCache = new Map<string, { track: Track; expiresAt: number }>();
-
-export const YOUTUBE_AUTH_COOKIE_NAMES = [
-    'SID',
-    'HSID',
-    'SSID',
-    'APISID',
-    'SAPISID',
-    '__Secure-1PSID',
-    '__Secure-3PSID',
-    'LOGIN_INFO'
-];
-
-export function resolveCookieFilePath(): string | null {
-    const envPath = process.env.YOUTUBE_COOKIES_FILE;
-    if (envPath) {
-        const resolved = path.resolve(envPath);
-        if (fs.existsSync(resolved)) return resolved;
-    }
-    const candidates = [
-        path.resolve('cookies.txt'),
-        path.join(process.cwd(), 'cookies.txt'),
-        path.resolve(__dirname, '..', '..', 'cookies.txt'),
-        'D:\\Bot\\cookies.txt'
-    ];
-    for (const cand of candidates) {
-        if (fs.existsSync(cand)) return cand;
-    }
-    return null;
-}
 
 export function getCacheKey(type: 'local' | 'url', query: string): string {
     return `${type}:${query.trim()}`;
@@ -177,7 +158,11 @@ export function extractTrackInfo(info: any, rejectPreviews: boolean = false) {
     };
 }
 
-export function buildYtDlpOptions(includeCookies: boolean, isYoutube: boolean = false): any {
+export function buildYtDlpOptions(
+    includeCookies: boolean,
+    isYoutube: boolean = false,
+    explicitCookiePath?: string
+): any {
     const opts: any = {
         dumpSingleJson: true,
         f: isYoutube ? 'bestaudio/best' : 'bestaudio',
@@ -193,7 +178,7 @@ export function buildYtDlpOptions(includeCookies: boolean, isYoutube: boolean = 
     }
 
     if (includeCookies) {
-        const cookiePath = resolveCookieFilePath();
+        const cookiePath = explicitCookiePath || resolveCookieFilePath();
         if (cookiePath) {
             opts.cookies = cookiePath;
         } else if (process.env.YOUTUBE_BROWSER_COOKIES) {
@@ -205,24 +190,40 @@ export function buildYtDlpOptions(includeCookies: boolean, isYoutube: boolean = 
 }
 
 /**
- * Runs yt-dlp for YouTube targets using the user's cookies + Node.js JS challenge solver (jsRuntimes: 'node').
+ * Runs yt-dlp for YouTube targets using healthy cookie pool slots with automatic failover
+ * and 30-minute cooldown on auth/captcha/rate-limit errors.
  */
 export async function runYoutubeYtDlp(target: string): Promise<any> {
-    const cookiePath = resolveCookieFilePath();
-    const hasCookies = !!(cookiePath || process.env.YOUTUBE_BROWSER_COOKIES);
+    const slots = CookiePoolService.getOrderedActiveSlots();
 
-    if (hasCookies) {
-        try {
-            const info = await youtubedl(target, buildYtDlpOptions(true, true));
-            console.log(`[Cookies] 🍪 YouTube-поток успешно получен с использованием cookies (${target})`);
-            return info;
-        } catch (cookieErr: any) {
-            const firstLine = cookieErr?.message?.split('\n').find((l: string) => l.includes('ERROR')) || cookieErr?.message?.split('\n')[0];
-            console.error(`[Cookies] ❌ Ошибка при запросе к YouTube с cookies (${target}):`, firstLine);
-            throw cookieErr;
+    if (slots.length > 0) {
+        let lastErr: any;
+        for (const slot of slots) {
+            try {
+                const info = await youtubedl(target, buildYtDlpOptions(true, true, slot.filePath));
+                CookiePoolService.markSlotSuccess(slot.id);
+                console.log(`[Cookies] 🍪 YouTube-поток получен через слот "${slot.label}" (${target})`);
+                return info;
+            } catch (cookieErr: any) {
+                lastErr = cookieErr;
+                const msg = cookieErr?.stderr || cookieErr?.message || '';
+                const firstLine = msg.split('\n').find((l: string) => l.includes('ERROR')) || msg.split('\n')[0];
+                console.error(`[Cookies] ❌ Ошибка слота "${slot.label}" (${target}):`, firstLine);
+
+                if (isCookieAuthError(msg)) {
+                    CookiePoolService.markSlotFailure(slot.id, firstLine);
+                    continue;
+                }
+                throw cookieErr;
+            }
         }
+        throw lastErr;
     }
 
-    console.warn(`[Cookies] ⚠️ Запрос к YouTube выполняется без cookies (${target}) — рекомендуется настроить cookies.txt`);
+    if (process.env.YOUTUBE_BROWSER_COOKIES) {
+        return await youtubedl(target, buildYtDlpOptions(true, true));
+    }
+
+    console.warn(`[Cookies] ⚠️ Запрос к YouTube выполняется без активных cookies (${target}) — рекомендуется добавить cookies в Настройках`);
     return await youtubedl(target, buildYtDlpOptions(false, true));
 }

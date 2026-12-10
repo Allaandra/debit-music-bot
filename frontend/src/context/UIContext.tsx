@@ -1,11 +1,14 @@
 /* oxlint-disable react/only-export-components */
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import type { Theme, RightPanelMode, MenuView, Track, Playlist, ImportPlaylistModalData } from '../types';
+import { api } from '../services/api';
 
 export interface UIContextValue {
   theme: Theme;
   setTheme: React.Dispatch<React.SetStateAction<Theme>>;
   toggleTheme: () => void;
+  sfxEnabled: boolean;
+  setSfxEnabled: (enabled: boolean) => void;
   leftCollapsed: boolean;
   setLeftCollapsed: React.Dispatch<React.SetStateAction<boolean>>;
   rightCollapsed: boolean;
@@ -67,8 +70,13 @@ export const UIProvider: React.FC<{ children: React.ReactNode }> = ({ children }
     const saved = localStorage.getItem('rightCollapsed');
     return saved ? JSON.parse(saved) : false;
   });
+  const [sfxEnabled, setSfxEnabledState] = useState<boolean>(() => {
+    return localStorage.getItem('sfxEnabled') !== 'false';
+  });
   const [rightPanelMode, setRightPanelMode] = useState<RightPanelMode>(() => {
-    return (localStorage.getItem('rightPanelMode') as RightPanelMode) || 'queue';
+    const savedMode = (localStorage.getItem('rightPanelMode') as RightPanelMode) || 'queue';
+    const isSfxOn = localStorage.getItem('sfxEnabled') !== 'false';
+    return !isSfxOn && savedMode === 'sfx' ? 'queue' : savedMode;
   });
 
   const [showSearch, setShowSearch] = useState(false);
@@ -147,11 +155,21 @@ export const UIProvider: React.FC<{ children: React.ReactNode }> = ({ children }
   useEffect(() => { localStorage.setItem('rightCollapsed', JSON.stringify(rightCollapsed)); }, [rightCollapsed]);
   useEffect(() => { localStorage.setItem('rightPanelMode', rightPanelMode); }, [rightPanelMode]);
 
+  const setSfxEnabled = useCallback((enabled: boolean) => {
+    setSfxEnabledState(enabled);
+    localStorage.setItem('sfxEnabled', String(enabled));
+    if (!enabled) {
+      setRightPanelMode((prev) => (prev === 'sfx' ? 'queue' : prev));
+      api.action('stopAllSfxLoops').catch(() => {});
+    }
+  }, []);
+
   const toggleTheme = () => {
     setTheme(prev => (prev === 'forest' ? 'dark' : prev === 'dark' ? 'light' : 'forest'));
   };
 
   const handleRightToggle = (view: RightPanelMode) => {
+    if (view === 'sfx' && !sfxEnabled) return;
     if (rightPanelMode === view && !rightCollapsed) {
       setRightCollapsed(true);
     } else {
@@ -166,6 +184,8 @@ export const UIProvider: React.FC<{ children: React.ReactNode }> = ({ children }
         theme,
         setTheme,
         toggleTheme,
+        sfxEnabled,
+        setSfxEnabled,
         leftCollapsed,
         setLeftCollapsed,
         rightCollapsed,

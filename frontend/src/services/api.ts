@@ -1,5 +1,5 @@
 import axios from 'axios';
-import type { SearchCandidate, SearchPlatform } from '../types';
+import type { CookiePoolSummary, CookieSlotInfo, SearchCandidate, SearchPlatform } from '../types';
 
 export const BACKEND_ORIGIN = window.location.origin;
 
@@ -274,5 +274,45 @@ export const api = {
         } catch {
             return false;
         }
+    },
+
+    async fetchCookiesPool(): Promise<CookiePoolSummary> {
+        const res = await apiClient.get('/admin/cookies');
+        return res.data;
+    },
+
+    async uploadCookieSlot(
+        label: string,
+        contentOrFile: string | File
+    ): Promise<{ slot: CookieSlotInfo; summary: CookiePoolSummary }> {
+        if (contentOrFile instanceof File) {
+            const formData = new FormData();
+            formData.append('file', contentOrFile);
+            if (label.trim()) formData.append('label', label.trim());
+            const res = await apiClient.post('/admin/cookies', formData);
+            return res.data;
+        }
+        const res = await apiClient.post('/admin/cookies', { label, content: contentOrFile });
+        return res.data;
+    },
+
+    async updateCookieSlot(
+        id: string,
+        patch: { enabled?: boolean; label?: string; priority?: number; clearCooldown?: boolean }
+    ): Promise<{ slot: CookieSlotInfo; summary: CookiePoolSummary }> {
+        const res = await apiClient.patch(`/admin/cookies/${encodeURIComponent(id)}`, patch);
+        return res.data;
+    },
+
+    async testCookieSlot(
+        id: string
+    ): Promise<{ ok: boolean; message: string; slot: CookieSlotInfo; summary: CookiePoolSummary }> {
+        const res = await apiClient.post(`/admin/cookies/${encodeURIComponent(id)}/test`);
+        return res.data;
+    },
+
+    async deleteCookieSlot(id: string): Promise<{ success: boolean; summary: CookiePoolSummary }> {
+        const res = await apiClient.delete(`/admin/cookies/${encodeURIComponent(id)}`);
+        return res.data;
     }
 };
